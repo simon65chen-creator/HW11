@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memoria Italia — 義大利旅後記憶編譯與動態策展系統</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --bg-cream: #FAF7F2;
+      --bg-card: #FFFFFF;
+      --bg-warm: #F3EDE2;
+      --text-primary: #231F20;
+      --text-secondary: #5C554F;
+      --text-muted: #8C8278;
+      --terracotta: #B85233;
+      --terracotta-dark: #943E24;
+      --olive: #4A5D3F;
+      --gold: #C59B43;
+      --border: #E4DDD1;
+      --shadow-sm: 0 2px 8px rgba(35, 31, 32, 0.06);
+      --shadow-md: 0 8px 24px rgba(35, 31, 32, 0.09);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-cream);
+      color: var(--text-primary);
+      line-height: 1.65;
+    }
+
+    /* Header / Hero */
+    header.hero {
+      background: linear-gradient(135deg, #2A211D 0%, #443127 55%, #6B422E 100%);
+      color: #FAF7F2;
+      padding: 3.5rem 1.5rem 2.75rem;
+      border-bottom: 4px solid var(--gold);
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      padding: 0.28rem 0.75rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #F5EBD9;
+    }
+    .badge.gold {
+      background: rgba(197, 155, 67, 0.25);
+      border-color: var(--gold);
+      color: #FFE6A3;
+    }
+    header.hero h1 {
+      font-size: clamp(1.85rem, 3.5vw, 2.7rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin-bottom: 0.5rem;
+    }
+    header.hero p.subtitle {
+      color: #DFD5C7;
+      max-width: 780px;
+      font-size: 1.02rem;
+    }
+
+    /* Stats Bar */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+    .stat-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+      backdrop-filter: blur(6px);
+    }
+    .stat-value {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #FFE4A0;
+      line-height: 1.2;
+    }
+    .stat-label {
+      font-size: 0.84rem;
+      color: #D8CEC0;
+      margin-top: 0.2rem;
+    }
+
+    /* Navigation Tabs */
+    nav.tabs {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      background: rgba(250, 247, 242, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+    }
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tab-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      padding: 0.48rem 1rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover {
+      border-color: var(--terracotta);
+      color: var(--terracotta);
+    }
+    .tab-btn.active {
+      background: var(--terracotta);
+      border-color: var(--terracotta);
+      color: #FFF;
+    }
+    .search-box input {
+      padding: 0.48rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #FFF;
+      font-size: 0.88rem;
+      width: 240px;
+      outline: none;
+    }
+    .search-box input:focus {
+      border-color: var(--terracotta);
+    }
+
+    main {
+      padding: 2.2rem 1.5rem 4rem;
+    }
+    section.panel {
+      display: none;
+    }
+    section.panel.active {
+      display: block;
+      animation: fadeIn 0.25s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-header {
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+    .section-header h2 {
+      font-size: 1.55rem;
+      color: var(--text-primary);
+    }
+    .section-header p {
+      color: var(--text-secondary);
+      font-size: 0.94rem;
+    }
+
+    /* Portable Bundle Status Bar */
+    .portable-bar {
+      background: var(--bg-warm);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem 1.2rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      font-size: 0.88rem;
+    }
+    .portable-bar strong { color: var(--terracotta-dark); }
+    .mount-btn {
+      background: var(--olive);
+      color: #FFF;
+      border: none;
+      padding: 0.42rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .mount-btn:hover { opacity: 0.9; }
+
+    /* Filter Pills */
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 1.4rem;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--bg-warm);
+      color: var(--text-secondary);
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .pill.active, .pill:hover {
+      background: var(--olive);
+      color: #FFF;
+      border-color: var(--olive);
+    }
+
+    /* Hero Gallery Grid */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 1.6rem;
+    }
+    .photo-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .photo-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+    }
+    .photo-visual {
+      height: 250px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 1rem;
+      color: #FFF;
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+    .photo-visual img.real-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      transition: transform 0.4s ease;
+    }
+    .photo-card:hover .photo-visual img.real-photo {
+      transform: scale(1.04);
+    }
+    .photo-top-bar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .path-chip {
+      background: rgba(24, 20, 18, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #FFF;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.73rem;
+      padding: 0.24rem 0.62rem;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+    }
+    .score-badge {
+      background: rgba(24, 20, 18, 0.82);
+      border: 1px solid rgba(255, 228, 160, 0.6);
+      color: #FFE4A0;
+      font-weight: 700;
+      font-size: 0.84rem;
+      padding: 0.26rem 0.7rem;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+    }
+    .visual-meta {
+      position: relative;
+      z-index: 2;
+      background: linear-gradient(to top, rgba(16, 13, 11, 0.88) 0%, rgba(16, 13, 11, 0.45) 65%, transparent 100%);
+      margin: -1rem;
+      padding: 2.2rem 1rem 0.9rem;
+    }
+    .visual-filename {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      opacity: 0.92;
+    }
+    .visual-caption-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    }
+    .photo-body {
+      padding: 1.15rem 1.25rem 1.3rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+    .tag {
+      font-size: 0.76rem;
+      background: var(--bg-warm);
+      color: var(--terracotta-dark);
+      padding: 0.18rem 0.6rem;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .wiki-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      background: #EEF2EB;
+      color: var(--olive);
+      border: 1px solid #CFD9C8;
+      padding: 0.22rem 0.6rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .wiki-link-btn:hover {
+      background: var(--olive);
+      color: #FFF;
+    }
+    .curator-note {
+      font-size: 0.91rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 0.75rem;
+      border-top: 1px dashed var(--border);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Entities Encyclopedia Grid */
+    .entities-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.5rem;
+    }
+    .entity-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+    .entity-card.highlighted {
+      border: 2px solid var(--terracotta);
+      box-shadow: 0 0 0 4px rgba(184, 82, 51, 0.12);
+    }
+    .entity-cover {
+      height: 195px;
+      position: relative;
+      cursor: zoom-in;
+      overflow: hidden;
+    }
+    .entity-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .entity-cover-caption {
+      position: absolute;
+      bottom: 0;
+      inset-inline: 0;
+      padding: 1.2rem 1rem 0.65rem;
+      background: linear-gradient(to top, rgba(16, 13, 11, 0.85), transparent);
+      color: #FFF;
+      font-size: 0.76rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .entity-content {
+      padding: 1.35rem 1.5rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      flex: 1;
+    }
+    .entity-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    .entity-slug {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: var(--terracotta);
+      background: #FDF1ED;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .entity-city {
+      font-size: 0.8rem;
+      color: var(--olive);
+      background: #EEF2EB;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .entity-title {
+      font-size: 1.28rem;
+      font-weight: 700;
+      margin-top: 0.2rem;
+    }
+    .entity-local {
+      font-style: italic;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+    .yaml-box {
+      background: #252220;
+      color: #E8DFD3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      padding: 0.75rem 0.9rem;
+      border-radius: 8px;
+      line-height: 1.45;
+      overflow-x: auto;
+    }
+    .yaml-key { color: #E5A95C; }
+    .yaml-str { color: #9FD39C; }
+    .entity-bullets {
+      padding-left: 1.15rem;
+      color: var(--text-secondary);
+      font-size: 0.91rem;
+    }
+    .entity-bullets li {
+      margin-bottom: 0.45rem;
+    }
+
+    /* Map & Timeline Split */
+    .map-layout {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .map-layout { grid-template-columns: 1fr; }
+    }
+    #italy-map {
+      height: 460px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      z-index: 1;
+    }
+    .timeline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .timeline-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--terracotta);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .timeline-day {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--terracotta);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .timeline-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin: 0.15rem 0 0.4rem;
+    }
+    .timeline-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    /* Anchors Table */
+    .anchor-table-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.91rem;
+    }
+    th, td {
+      padding: 0.9rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--bg-warm);
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+    tr:last-child td { border-bottom: none; }
+    .anchor-thumb {
+      width: 72px;
+      height: 54px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      display: block;
+    }
+
+    /* Modal & Lightbox */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 17, 15, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      z-index: 1200;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--bg-card);
+      max-width: 780px;
+      width: 100%;
+      border-radius: 16px;
+      padding: 1.75rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-photo-preview {
+      width: 100%;
+      max-height: 450px;
+      object-fit: contain;
+      background: #181514;
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      display: block;
+    }
+    .modal-close {
+      float: right;
+      border: none;
+      background: var(--bg-warm);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Reference Photos Strip inside Entity Card */
+    .ref-photos-box {
+      background: var(--bg-warm);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.85rem;
+    }
+    .ref-photos-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ref-photos-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.55rem;
+    }
+    .ref-thumb-card {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      height: 88px;
+      cursor: zoom-in;
+      border: 1px solid var(--border);
+      background: #231F20;
+    }
+    .ref-thumb-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.25s ease;
+    }
+    .ref-thumb-card:hover img {
+      transform: scale(1.05);
+    }
+    .ref-thumb-label {
+      position: absolute;
+      bottom: 0;
+      inset-inline: 0;
+      padding: 0.6rem 0.45rem 0.28rem;
+      background: linear-gradient(to top, rgba(16,13,11,0.88), transparent);
+      color: #FFF;
+      font-size: 0.7rem;
+      line-height: 1.2;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .status-compiled { background: #E6F4EA; color: #1E6F3D; }
+    .status-filtered { background: #FCE8E6; color: #A5281B; }
+    .status-anchor_only { background: #FEF7E0; color: #8A5A00; }
+    .status-pending { background: #E8F0FE; color: #1967D2; }
+
+    .sr-only-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .mount-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .mount-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .portable-bar.drag-over {
+      border: 2px dashed var(--terracotta);
+      background: #FDF1ED;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <div class="container">
+      <div class="badge-row">
+        <span class="badge gold">🇮🇹 Portable Multimodal LLM Wiki</span>
+        <span class="badge">Relative Asset Path: ./photos/</span>
+        <span class="badge">Compiled: 2026-11-30</span>
+      </div>
+      <h1>Memoria Italia — 旅後記憶編譯與動態策展系統</h1>
+      <p class="subtitle">
+        採用可攜式目錄架構（<code>DIST/index.html</code> + <code>DIST/photos/</code>），所有精選實拍影像皆以相對路徑 <code>./photos/</code> 集中封裝，無論在雲端或搬移至任意電腦、隨身碟皆可離線正常展示。
+      </p>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value">41 張</div>
+          <div class="stat-label">精簡後留存素材 (PHOTOS/)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">30 張</div>
+          <div class="stat-label">策展入選與封裝 (DIST/photos/)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">6 個節點</div>
+          <div class="stat-label">文化地標百科 (WIKI/entities/)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">4 份憑證</div>
+          <div class="stat-label">已解析事件錨點 (context_anchor)</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <div class="container tab-bar">
+      <div class="tab-buttons">
+        <button class="tab-btn active" data-tab="gallery">🏆 最美記憶畫廊 (Hero Shots)</button>
+        <button class="tab-btn" data-tab="entities">🏛️ 景點文化百科 (Wiki Entities)</button>
+        <button class="tab-btn" data-tab="map-timeline">🗺️ 足跡地圖與時間軸</button>
+        <button class="tab-btn" data-tab="anchors">🧾 線索憑證錨點 (Context Anchors)</button>
+        <button class="tab-btn" data-tab="catalog">📋 照片狀態清冊 (catalog.md)</button>
+      </div>
+      <div class="search-box">
+        <input type="text" id="global-search" placeholder="搜尋地標、檔名、城市或標籤..." />
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Portable Directory Status Bar -->
+    <div class="portable-bar">
+      <div>
+        <strong>📦 可攜式套件模式（Portable Bundle）：</strong> 所有圖片預設讀取同層目錄下的 <code>./photos/&lt;檔名&gt;</code>，將 <code>DIST/</code> 整個資料夾打包帶走即可離線瀏覽。
+        <span id="mount-status" style="margin-left:0.4rem; color:var(--olive); font-weight:600;">（目前路徑：./photos/）</span>
+      </div>
+      <div class="mount-actions">
+        <input type="file" id="user-photo-upload" accept="image/*" multiple class="sr-only-input" />
+        <label for="user-photo-upload" class="mount-btn">📤 上傳／新增照片（可多選或拖曳至此）</label>
+        <input type="file" id="local-folder-input" webkitdirectory directory multiple class="sr-only-input" />
+        <label for="local-folder-input" class="mount-btn" style="background:var(--terracotta);">📂 掛載 photos 資料夾</label>
+      </div>
+    </div>
+
+    <!-- Panel 1: Hero Gallery -->
+    <section id="panel-gallery" class="panel active">
+      <div class="section-header">
+        <div>
+          <h2>🏆 Top 最美照片記憶精選榜（./photos/ 實拍策展）</h2>
+          <p>精簡後保留的封面級實拍照片，全部集中複製於 <code>DIST/photos/</code> 目錄，點擊圖片可放大檢視原圖，點擊 <code>[[entity-slug]]</code> 可跳轉文化百科。</p>
+        </div>
+      </div>
+
+      <div class="filter-pills" id="city-filters">
+        <button class="pill active" data-city="ALL">全部城市 (29)</button>
+        <button class="pill" data-city="Milan">米蘭·維洛納 Milan/Verona</button>
+        <button class="pill" data-city="Venice">威尼斯 Venice</button>
+        <button class="pill" data-city="Florence">佛羅倫斯 Florence</button>
+        <button class="pill" data-city="Rome">羅馬·梵諦岡 Rome</button>
+        <button class="pill" data-city="Tuscany">托斯卡尼 Tuscany</button>
+        <button class="pill" data-city="Pisa">比薩 Pisa</button>
+      </div>
+
+      <div class="gallery-grid" id="gallery-container"></div>
+    </section>
+
+    <!-- Panel 2: Entities Encyclopedia -->
+    <section id="panel-entities" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>🏛️ 文化地標與藝術知識圖譜（WIKI/entities/）</h2>
+          <p>每張百科卡片皆透過相對路徑 <code>./photos/</code> 綁定實拍主視覺（<code>best_photo</code>）與標準 YAML Frontmatter 結構。</p>
+        </div>
+      </div>
+      <div class="entities-grid" id="entities-container"></div>
+    </section>
+
+    <!-- Panel 3: Map & Timeline -->
+    <section id="panel-map-timeline" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>🗺️ 義大利地理足跡與每日行程時間軸</h2>
+          <p>結合 GPS 座標聚類與旅行社行程表（<code>EUD103010BR6.pdf</code>）還原的時空軌跡，地圖標記點與時間軸皆內嵌 <code>./photos/</code> 實拍預覽。</p>
+        </div>
+      </div>
+      <div class="map-layout">
+        <div id="italy-map"></div>
+        <div class="timeline-list" id="timeline-container"></div>
+      </div>
+    </section>
+
+    <!-- Panel 4: Context Anchors -->
+    <section id="panel-anchors" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>🧾 隱性線索憑證與事件錨點（context_anchor）</h2>
+          <p>用於精準還原行程時間軸、在地物產價格與餐廳消費脈絡的憑證紀錄。</p>
+        </div>
+      </div>
+      <div class="anchor-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>憑證預覽</th>
+              <th>日期 / 關聯天數</th>
+              <th>憑證類型與相對路徑</th>
+              <th>辨識內容與多模態推論</th>
+              <th>關聯節點</th>
+            </tr>
+          </thead>
+          <tbody id="anchors-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Panel 5: Photo Manifest Catalog -->
+    <section id="panel-catalog" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>📋 單張照片狀態追蹤清冊（WIKI/catalog.md）</h2>
+          <p>集中追蹤已掃描素材的分類、評分與去重狀態，避免「一照片一 MD 檔」造成知識庫碎片化，並支援增量更新零重複推論。</p>
+        </div>
+      </div>
+      <div class="anchor-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>素材路徑</th>
+              <th>狀態 (status)</th>
+              <th>分類 (category)</th>
+              <th>評分</th>
+              <th>連拍重複</th>
+              <th>關聯節點</th>
+              <th>備註</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Entity & Photo Lightbox Modal -->
+  <div class="modal-backdrop" id="entity-modal" onclick="closeModal(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <footer>
+    Memoria Italia — Portable Static Bundle (DIST/index.html + DIST/photos/) · Compiled by Gemini Wiki Maintainer (2026-11-30)
+  </footer>
+
+  <script>
+    // 所有引用照片皆統一放在同目錄下的 ./photos/，並保留 Drive 備援縮圖以防單獨開啟 HTML 時破圖
+    const PHOTO_MANIFEST = {
+      "IMG_20261031_090801.jpg": { localPath: "./photos/IMG_20261031_090801.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1bGXmLg0_kQZ8ngONK-fxXl4LqHaZyAr6&sz=w1400" },
+      "IMG_20261031_095537.jpg": { localPath: "./photos/IMG_20261031_095537.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1u2SpKYnVfVFmR7qetMD6LAqCp1jkM-jM&sz=w1400" },
+      "IMG_20261031_110221.jpg": { localPath: "./photos/IMG_20261031_110221.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1Oh3nYMJXd-TWc-0e-fFzzVo2jFvjPTKi&sz=w1400" },
+      "IMG_20261031_162637.jpg": { localPath: "./photos/IMG_20261031_162637.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1bbHVxoKjRTcD963wVhKf5CvIqprjXdvk&sz=w1400" },
+      "IMG_20261101_100011.jpg": { localPath: "./photos/IMG_20261101_100011.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1iSfJtoQ6j8BmU2vxpLt0JmZmixkw-FQw&sz=w1400" },
+      "IMG_20261101_105750.jpg": { localPath: "./photos/IMG_20261101_105750.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1owkGlJZhc41YPsthenE2vCG3Og-N62M7&sz=w1400" },
+      "IMG_20261101_162518.jpg": { localPath: "./photos/IMG_20261101_162518.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1A_t--bm1mLruGwVEdGDKEwxstyAlKeD6&sz=w1400" },
+      "IMG_20261101_164517.jpg": { localPath: "./photos/IMG_20261101_164517.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1I8bwok0LCUiUaneRlxy5iS4bx3X_jDR5&sz=w1400" },
+      "IMG_20261102_134116.jpg": { localPath: "./photos/IMG_20261102_134116.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1jG3O_kaE71Xx_kOErg_gngvra_YRzYmO&sz=w1400" },
+      "IMG_20261102_143937.jpg": { localPath: "./photos/IMG_20261102_143937.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1OPM4E_vIsCo4slVR05YZZ3Y5IKgqLGoO&sz=w1400" },
+      "IMG_20261102_164704.jpg": { localPath: "./photos/IMG_20261102_164704.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1LA6HIBfoW4ESVphGrrGJGnzWXz3Z10EA&sz=w1400" },
+      "IMG_20261102_170638.jpg": { localPath: "./photos/IMG_20261102_170638.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1WiiIj9J83EcR078PAVAfQHeWTZl770BR&sz=w1400" },
+      "IMG_20261102_185304.jpg": { localPath: "./photos/IMG_20261102_185304.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1uhB4ScPO1YE8O_op14gITTY-8GB2YwfE&sz=w1400" },
+      "IMG_20261103_143251.jpg": { localPath: "./photos/IMG_20261103_143251.jpg", driveThumb: "https://drive.google.com/thumbnail?id=170aiwHJJWTSk8qYgfO19Et7yWmPrEnBM&sz=w1400" },
+      "IMG_20261103_151741.jpg": { localPath: "./photos/IMG_20261103_151741.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1_O5eZ9B4VGv1xnQ1ZFoNRjyQ85_Qn_8E&sz=w1400" },
+      "IMG_20261103_161354.jpg": { localPath: "./photos/IMG_20261103_161354.jpg", driveThumb: "https://drive.google.com/thumbnail?id=181xxuHc1RMSKrs0vxC15xJaXVC48DL0v&sz=w1400" },
+      "IMG_20261103_165617.jpg": { localPath: "./photos/IMG_20261103_165617.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1vZRR0xq69pjAzidghHuLpMec9DaJugzc&sz=w1400" },
+      "IMG_20261103_174553.jpg": { localPath: "./photos/IMG_20261103_174553.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1m7d55wsSKz2Jl0csHe5-sV8n4mxel2Uh&sz=w1400" },
+      "IMG_20261104_103233.jpg": { localPath: "./photos/IMG_20261104_103233.jpg", driveThumb: "https://drive.google.com/thumbnail?id=15BzYGiZ-xcvIfNvwry31b5zksq6DocGZ&sz=w1400" },
+      "IMG_20261104_112131.jpg": { localPath: "./photos/IMG_20261104_112131.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1c_X4HlzT6fURCah0QwVDSsoy4wnmnsWv&sz=w1400" },
+      "IMG_20261104_114931.jpg": { localPath: "./photos/IMG_20261104_114931.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1i7s-2-d3KLlLi9Xfv7foR1aqiipP3wY0&sz=w1400" },
+      "IMG_20261104_115048.jpg": { localPath: "./photos/IMG_20261104_115048.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1LBx_BLsuX-LGBoCvGvoaI4qEh3Bjpp7v&sz=w1400" },
+      "IMG_20261105_130450.jpg": { localPath: "./photos/IMG_20261105_130450.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1CqwNvA_QOvJsWCEuAIuyv6ir7FlYYCVi&sz=w1400" },
+      "IMG_20261105_131155.jpg": { localPath: "./photos/IMG_20261105_131155.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1SsjOZ0q5-RvgN8mcg6ezQ39fisoUPHJ2&sz=w1400" },
+      "IMG_20261105_131908.jpg": { localPath: "./photos/IMG_20261105_131908.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1ZcKaS-tWrjvoHzSP86Wszjn2tymKu1vX&sz=w1400" },
+      "IMG_20261105_141743.jpg": { localPath: "./photos/IMG_20261105_141743.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1mfVw5gVhskQ5FmLzKF3KD5bFXrG797aS&sz=w1400" },
+      "IMG_20261105_143156.jpg": { localPath: "./photos/IMG_20261105_143156.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1SzxtGBnVH3pHmlY7PNaTPl9xPEko1wTM&sz=w1400" },
+      "IMG_20261106_092039.jpg": { localPath: "./photos/IMG_20261106_092039.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1PeyJqQNWjTgbQNA3MZjMsqdH6y_nLBZP&sz=w1400" },
+      "IMG_20261106_105851.jpg": { localPath: "./photos/IMG_20261106_105851.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1M8w_Qgz7s-ZkzTEWp8-UJ-bid-blzoZx&sz=w1400" },
+      "IMG_20261106_162401.jpg": { localPath: "./photos/IMG_20261106_162401.jpg", driveThumb: "https://drive.google.com/thumbnail?id=1TsaRbIHFYhbKhA_SI5YgwOZGcCZlEEJ1&sz=w1400" }
+    };
+
+    const userSelectedBlobMap = {};
+
+    function getPrimarySrc(filename) {
+      if (userSelectedBlobMap[filename]) return userSelectedBlobMap[filename];
+      return PHOTO_MANIFEST[filename] ? PHOTO_MANIFEST[filename].localPath : `./photos/${filename}`;
+    }
+
+    function getFallbackSrc(filename) {
+      return PHOTO_MANIFEST[filename] ? PHOTO_MANIFEST[filename].driveThumb : "";
+    }
+    function handleImgError(img, filename) {
+      const fb1 = getFallbackSrc(filename);
+      if (fb1 && img.dataset.step !== "fb1" && img.dataset.step !== "fb2") {
+        img.dataset.step = "fb1";
+        img.src = fb1;
+        return;
+      }
+      const match = fb1.match(/id=([^&]+)/);
+      if (match && img.dataset.step === "fb1") {
+        img.dataset.step = "fb2";
+        img.src = `https://lh3.googleusercontent.com/d/${match[1]}=w1200`;
+        return;
+      }
+      img.style.display = "none";
+    }
+
+    function handleUploadedFiles(fileList) {
+      const files = Array.from(fileList || []).filter(f =>
+        (f.type && f.type.startsWith("image/")) || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name)
+      );
+      const statusEl = document.getElementById("mount-status");
+      if (files.length === 0) {
+        statusEl.style.color = "var(--terracotta-dark)";
+        statusEl.textContent = "（未偵測到圖片檔案，請選擇 JPG / PNG / WebP 等影像格式）";
+        return;
+      }
+
+      const manifestLookup = {};
+      Object.keys(PHOTO_MANIFEST).forEach(k => { manifestLookup[k.toLowerCase()] = k; });
+      const activeCity = document.querySelector("#city-filters .pill.active").dataset.city;
+      const defaultCity = activeCity === "ALL" ? "Florence" : activeCity;
+      const cityLabelMap = { Venice: "威尼斯", Florence: "佛羅倫斯", Rome: "羅馬", Tuscany: "托斯卡尼" };
+
+      let matched = 0;
+      let added = 0;
+
+      files.forEach(file => {
+        const blobUrl = URL.createObjectURL(file);
+        const canonical = manifestLookup[file.name.toLowerCase()];
+        if (canonical) {
+          userSelectedBlobMap[canonical] = blobUrl;
+          matched++;
+        } else {
+          userSelectedBlobMap[file.name] = blobUrl;
+          if (!PHOTO_MANIFEST[file.name]) {
+            PHOTO_MANIFEST[file.name] = { localPath: blobUrl, driveThumb: blobUrl };
+            const d = new Date(file.lastModified || Date.now());
+            const dateStr = d.toISOString().slice(0, 16).replace("T", " ");
+            HERO_SHOTS.unshift({
+              rank: HERO_SHOTS.length + 1,
+              title: file.name.replace(/\.[^.]+$/, ""),
+              filename: file.name,
+              score: 8.5,
+              city: defaultCity,
+              city_zh: `${cityLabelMap[defaultCity] || defaultCity} · 新上傳`,
+              date: dateStr,
+              entity_id: ENTITIES[0] ? ENTITIES[0].entity_id : "santa-maria-del-fiore",
+              tags: ["#UserUpload", "#PendingReview"],
+              note: "由使用者即時上傳的新增影像（尚未執行 Wiki 多模態評分，已納入待編譯清單）。",
+              fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+            });
+            CATALOG_ROWS.unshift({
+              file_path: `RAW/${file.name}`,
+              status: "pending",
+              category: "pending_triage",
+              score: "-",
+              dup: "false",
+              entity: ENTITIES[0] ? ENTITIES[0].entity_id : "santa-maria-del-fiore",
+              notes: "使用者新增上傳，待執行多模態評分"
+            });
+            added++;
+          }
+        }
+      });
+
+      statusEl.style.color = "var(--olive)";
+      statusEl.textContent = `（已載入：匹配原圖 ${matched} 張、新增上傳 ${added} 張）`;
+
+      const kw = document.getElementById("global-search").value;
+      renderGallery(activeCity, kw);
+      renderEntities(kw);
+      renderTimeline();
+      renderAnchors();
+      if (typeof renderCatalog === "function") renderCatalog();
+    }
+
+    document.getElementById("user-photo-upload").addEventListener("change", (e) => {
+      handleUploadedFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    document.getElementById("local-folder-input").addEventListener("change", (e) => {
+      handleUploadedFiles(e.target.files);
+      e.target.value = "";
+    });
+
+    const portableBar = document.querySelector(".portable-bar");
+    if (portableBar) {
+      portableBar.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        portableBar.classList.add("drag-over");
+      });
+      portableBar.addEventListener("dragleave", () => {
+        portableBar.classList.remove("drag-over");
+      });
+      portableBar.addEventListener("drop", (e) => {
+        e.preventDefault();
+        portableBar.classList.remove("drag-over");
+        if (e.dataTransfer && e.dataTransfer.files) {
+          handleUploadedFiles(e.dataTransfer.files);
+        }
+      });
+    }
+
+    const ENTITIES = [
+      {
+        entity_id: "milan-duomo-verona",
+        name_zh: "米蘭大教堂與維洛納古城",
+        name_local: "Duomo di Milano & Verona",
+        category: "Architecture / Historic City",
+        city: "Milan",
+        city_zh: "米蘭·維洛納",
+        coordinates: [45.4641, 9.1919],
+        visit_dates: ["2026-10-31"],
+        timeline_slug: "day-02-milan-verona",
+        best_photo: "IMG_20261031_095537.jpg",
+        fallbackGradient: "linear-gradient(135deg, #3A415A 0%, #7C839B 55%, #D5C8B8 100%)",
+        highlights: [
+          "米蘭主教座堂（Duomo di Milano）是全球規模最大的哥德式教堂之一，以白色坎多利亞大理石與 135 座尖塔聞名。",
+          "午後轉往愛情之都維洛納（Verona），保留完整的羅馬圓形競技場（Arena di Verona）與中世紀紅磚廣場風貌。"
+        ],
+        reference_photos: [
+          {
+            url: "https://upload.wikimedia.org/wikipedia/commons/7/70/Milan_Cathedral_from_Piazza_del_Duomo.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original",
+            caption: "米蘭大教堂正立面與尖塔群",
+            sourceTitle: "Wikipedia - Milan Cathedral",
+            sourceUrl: "https://en.wikipedia.org/wiki/Milan_Cathedral"
+          }
+        ],
+        curator_tip: "補齊 Day 2 北義行程代表作：上午米蘭光影（09:55:37）與傍晚維洛納古城（16:26:37）。"
+      },
+      {
+        entity_id: "st-marks-basilica-venice",
+        name_zh: "威尼斯聖馬可廣場與水都運河",
+        name_local: "Piazza San Marco & Canal Grande, Venezia",
+        category: "Architecture / Waterfront Heritage",
+        city: "Venice",
+        city_zh: "威尼斯",
+        coordinates: [45.4342, 12.3388],
+        visit_dates: ["2026-11-01"],
+        timeline_slug: "day-03-venice",
+        best_photo: "IMG_20261101_105750.jpg",
+        fallbackGradient: "linear-gradient(135deg, #1F4E5F 0%, #3E7B8C 55%, #B8A47E 100%)",
+        highlights: [
+          "威尼斯（Venezia）建於亞得里亞海潟湖 118 座小島之上，自中世紀起成為連接東西方貿易的海上共和國（Serenissima）心臟。",
+          "聖馬可廣場被拿破崙譽為「歐洲最美的客廳」，融合拜占庭金色馬賽克圓頂、哥德式總督宮與文藝復興連拱廊。",
+          "搭乘傳統鳳尾船貢多拉（Gondola）穿梭於水巷與嘆息橋之間，體驗獨特的水上城市建築與光影倒影。"
+        ],
+        reference_photos: [
+          {
+            url: "https://upload.wikimedia.org/wikipedia/commons/0/0b/Rialto_2025_4.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original",
+            caption: "威尼斯里阿爾托橋與大運河",
+            sourceTitle: "Wikipedia - Rialto Bridge",
+            sourceUrl: "https://en.wikipedia.org/wiki/Rialto_Bridge"
+          }
+        ],
+        curator_tip: "收錄 Day 3 威尼斯上午水岸建築（10:57:50）與傍晚潟湖餘暉（16:45:17），完整補齊北義水都記憶。"
+      },
+      {
+        entity_id: "santa-maria-del-fiore",
+        name_zh: "聖母百花大教堂",
+        name_local: "Cattedrale di Santa Maria del Fiore",
+        category: "Architecture / Landmark",
+        city: "Florence",
+        city_zh: "佛羅倫斯",
+        coordinates: [43.7731, 11.2560],
+        visit_dates: ["2026-11-02"],
+        timeline_slug: "day-04-florence",
+        best_photo: "IMG_20261102_185304.jpg",
+        fallbackGradient: "linear-gradient(135deg, #2B3A55 0%, #6E3B3B 55%, #D97D54 100%)",
+        highlights: [
+          "始建於 1296 年，由建築師阿諾爾福·迪·坎比奧設計，歷時逾 140 年完工，為佛羅倫斯共和國榮耀象徵。",
+          "布魯內萊斯基（Filippo Brunelleschi）於 1420–1436 年創新採用無鷹架「魚骨砌磚法」與內外雙層八角殼體結構（外徑 55 公尺、內徑 45.5 公尺），由 24 條經線肋與 10 條緯線肋連結，夾層設有 463 階階梯通往採光亭（<a href=\"https://duomo.firenze.it/en/discover/dome\" target=\"_blank\" rel=\"noopener\">Opera Duomo 官方資料</a>）。",
+          "穹頂內壁繪有瓦薩里與祖卡里於 1572–1579 年創作的《最後的審判》壁畫，外牆以卡拉拉白、普拉托綠與馬雷瑪粉紅三色大理石鑲嵌幾何圖案。"
+        ],
+        reference_photos: [
+          {
+            url: "https://www.italiandualcitizenship.net/wp-content/uploads/2019/03/Cathedral-of-Santa-Maria-del-Fiore-Duomo-Florence-Italy.jpg",
+            caption: "百花大教堂暮色天際線",
+            sourceTitle: "Italian Dual Citizenship",
+            sourceUrl: "https://www.italiandualcitizenship.net/the-history-of-the-cathedral-of-santa-maria-del-fiore-il-duomo/"
+          },
+          {
+            url: "https://d1c96a4wcgziwl.cloudfront.net/76e4BrunelleschiDome_04.jpg",
+            caption: "穹頂內部《最後的審判》壁畫",
+            sourceTitle: "CiaoFlorence",
+            sourceUrl: "https://www.ciaoflorence.it/en/page/161"
+          },
+          {
+            url: "https://upload.wikimedia.org/wikipedia/commons/7/7d/Ponte_Vecchio_from_Ponte_alle_Grazie.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original",
+            caption: "佛羅倫斯老橋與阿諾河",
+            sourceTitle: "Wikipedia - Ponte Vecchio",
+            sourceUrl: "https://en.wikipedia.org/wiki/Ponte_Vecchio"
+          }
+        ],
+        curator_tip: "精簡後保留傍晚 18:53 佛羅倫斯夜色代表作（./photos/IMG_20261102_185304.jpg），完美呈現紅磚穹頂與街燈對比。"
+      },
+      {
+        entity_id: "colosseum",
+        name_zh: "羅馬競技場（鬥獸場）",
+        name_local: "Colosseo / Anfiteatro Flavio",
+        category: "Architecture / Landmark",
+        city: "Rome",
+        city_zh: "羅馬",
+        coordinates: [41.8902, 12.4922],
+        visit_dates: ["2026-11-04"],
+        timeline_slug: "day-06-rome",
+        best_photo: "IMG_20261104_112131.jpg",
+        fallbackGradient: "linear-gradient(135deg, #5C4938 0%, #9E7B56 55%, #D6B588 100%)",
+        highlights: [
+          "正式名稱為「弗拉維圓形劇場（Anfiteatro Flavio）」，獨立式橢圓形結構長 189 公尺、寬 156 公尺、高 48 公尺（佔地約 24,000 平方公尺），建於尼祿「金宮」人工湖遺址，象徵將皇室私產歸還市民（<a href=\"https://www.britannica.com/topic/Colosseum\" target=\"_blank\" rel=\"noopener\">Britannica</a>）。",
+          "外部立面採用多立克、愛奧尼與科林斯三層疊柱式設計，結合 80 道地面拱門與放射狀吐出通道（Vomitoria），可快速分流 5 至 8 萬名觀眾，頂層原設有艦隊水手操縱的巨型遮陽布幔（Velarium）。",
+          "木質舞台下方設有兩層地下迷宮（Hypogeum）與升降機械，且 2025 年 10 月起「康茂德密道」（Commodus Passage）亦完成修復對外開放（<a href=\"https://en.wikipedia.org/wiki/Colosseum\" target=\"_blank\" rel=\"noopener\">Wikipedia</a>）。"
+        ],
+        reference_photos: [
+          {
+            url: "https://cdn.britannica.com/36/162636-050-932C5D49/Colosseum-Rome-Italy.jpg",
+            caption: "競技場三層疊柱立面全貌",
+            sourceTitle: "Britannica",
+            sourceUrl: "https://www.britannica.com/topic/Colosseum"
+          },
+          {
+            url: "https://colosseumrometickets.com/wp-content/uploads/2018/06/Colosseum-the-most-well-known-and-remarkable-landmark-of-Rome-and-Italy-810x540.jpg",
+            caption: "雙層地下迷宮（Hypogeum）",
+            sourceTitle: "Colosseum Rome Tickets",
+            sourceUrl: "https://colosseumrometickets.com/hypogeum-colosseum/"
+          },
+          {
+            url: "https://upload.wikimedia.org/wikipedia/commons/d/d6/St_Peter%27s_Square%2C_Vatican_City_-_April_2007.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=original",
+            caption: "梵諦岡聖彼得廣場俯瞰",
+            sourceTitle: "Wikipedia - St. Peter's Square",
+            sourceUrl: "https://en.wikipedia.org/wiki/St._Peter%27s_Square"
+          },
+          {
+            url: "https://www.pantheonroma.com/wp-content/uploads/2020/04/3_c-915x686.jpg",
+            caption: "羅馬萬神殿穹頂天眼",
+            sourceTitle: "Pantheon Roma",
+            sourceUrl: "https://www.pantheonroma.com/en/2025/04/24/the-oculus-of-the-pantheon/"
+          },
+          {
+            url: "https://www.rome.info/wp-content/uploads/f-piazza-di-spagna-spanish-steps.jpg",
+            caption: "羅馬西班牙廣場與破船噴泉",
+            sourceTitle: "Rome.info",
+            sourceUrl: "https://www.rome.info/attractions/piazza-di-spagna/"
+          }
+        ],
+        curator_tip: "精簡後保留 11:21:31（建築全貌）與 11:50:48（拱門細節）兩張最具代表性的高解析實拍。"
+      },
+      {
+        entity_id: "val-dorcia-tuscany",
+        name_zh: "托斯卡尼奧爾恰山谷與皮恩扎",
+        name_local: "Val d'Orcia & Pienza, Toscana",
+        category: "Landscape / Cultural Heritage",
+        city: "Tuscany",
+        city_zh: "托斯卡尼",
+        coordinates: [43.0631, 11.5528],
+        visit_dates: ["2026-11-05"],
+        timeline_slug: "day-07-tuscany",
+        best_photo: "IMG_20261105_131908.jpg",
+        fallbackGradient: "linear-gradient(135deg, #3E5233 0%, #8E7F3E 52%, #DF9A44 100%)",
+        highlights: [
+          "奧爾恰山谷於 2004 年列入 UNESCO 世界遺產，涵蓋 Montalcino、Pienza 等五個市鎮，並保有古羅馬朝聖路「法蘭契傑納古道」（Via Francigena）與修道院群（<a href=\"https://whc.unesco.org/en/list/1026/\" target=\"_blank\" rel=\"noopener\">UNESCO 1026</a>）。",
+          "皮恩扎（Pienza）早於 1996 年獨立登錄世界遺產，是 1459 年教宗庇護二世委託 Bernardo Rossellino 落實文藝復興「理想城市」規劃的首個實例，並以羊奶起司聞名（<a href=\"https://whc.unesco.org/en/list/789/\" target=\"_blank\" rel=\"noopener\">UNESCO 789</a>）。",
+          "連綿丘陵、農場莊園與山脊絲柏樹在 14 至 15 世紀錫耶納畫派畫作中屢屢現身，體現人與自然和諧共處的治理美學（<a href=\"https://www.visittuscany.com/en/attractions/val-dorcia-artistic-natural-and-cultural-park/\" target=\"_blank\" rel=\"noopener\">Visit Tuscany</a>）。"
+        ],
+        reference_photos: [
+          {
+            url: "https://tuscanyplanet.com/wp-content/uploads/2022/06/Poggio-Covili-Tuscany.jpg",
+            caption: "奧爾恰山谷經典絲柏樹小徑",
+            sourceTitle: "Tuscany Planet",
+            sourceUrl: "https://tuscanyplanet.com/en/the-cypresses-of-the-val-dorcia/"
+          },
+          {
+            url: "https://www.visittuscany.com/shared/visittuscany/immagini/elementi/1280px-Pienza_Piazza_Pio_II.JPG",
+            caption: "皮恩扎 Piazza Pio II 理想廣場",
+            sourceTitle: "Visit Tuscany",
+            sourceUrl: "https://www.visittuscany.com/en/attractions/piazza-pio-ii-in-pienza/"
+          }
+        ],
+        curator_tip: "精簡後完整保留托斯卡尼陽光高光時刻（13:19:08）與皮恩扎理想山城漫步（14:31:56）。"
+      },
+      {
+        entity_id: "leaning-tower-of-pisa",
+        name_zh: "比薩斜塔與奇蹟廣場",
+        name_local: "Torre pendente di Pisa & Piazza dei Miracoli",
+        category: "Architecture / UNESCO Heritage",
+        city: "Pisa",
+        city_zh: "比薩",
+        coordinates: [43.7230, 10.3966],
+        visit_dates: ["2026-11-06"],
+        timeline_slug: "day-08-pisa",
+        best_photo: "IMG_20261106_092039.jpg",
+        fallbackGradient: "linear-gradient(135deg, #2D5A7B 0%, #6A9BB5 55%, #E8E2D5 100%)",
+        highlights: [
+          "位於奇蹟廣場（Piazza dei Miracoli，1987 年列入 UNESCO 世界遺產），與主座堂、洗禮堂共同構成羅馬式建築白色大理石群。",
+          "斜塔高約 56 公尺、共 8 層，因地基土質鬆軟自 12 世紀建造初期便開始傾斜，歷經現代地質加固工程後穩定保存。"
+        ],
+        reference_photos: [
+          {
+            url: "https://www.opapisa.it/wp-content/uploads/2014/11/MG_9993rw720.jpg",
+            caption: "比薩洗禮堂內部俯瞰",
+            sourceTitle: "Opera della Primaziale Pisana",
+            sourceUrl: "https://www.opapisa.it/en/square-of-miracles/baptistery/"
+          }
+        ],
+        curator_tip: "補齊 Day 8 奇蹟廣場上午順光實拍（09:20:39）與建築群細節（10:58:51）。"
+      }
+    ];
+
+    const HERO_SHOTS = [
+      {
+        rank: 1,
+        title: "佛羅倫斯暮色與百花大教堂",
+        filename: "IMG_20261102_185304.jpg",
+        score: 9.4,
+        city: "Florence",
+        city_zh: "佛羅倫斯",
+        date: "2026-11-02 18:53",
+        entity_id: "santa-maria-del-fiore",
+        tags: ["#BlueHour", "#Florence", "#Architecture"],
+        note: "精簡後留存的佛羅倫斯傍晚 18:53 精華視角，文藝復興紅磚穹頂與老城區暖黃街燈交織出極具故事張力的夜色剪影。",
+        fallbackGradient: "linear-gradient(135deg, #1E2B45 0%, #6A3937 58%, #E08A4F 100%)"
+      },
+      {
+        rank: 2,
+        title: "羅馬帝國榮光：鬥獸場石灰華立面",
+        filename: "IMG_20261104_112131.jpg",
+        score: 9.2,
+        city: "Rome",
+        city_zh: "羅馬",
+        date: "2026-11-04 11:21",
+        entity_id: "colosseum",
+        tags: ["#Architecture", "#Rome", "#Colosseum"],
+        note: "上午順光角度完整捕捉古羅馬三層疊柱式拱門與巨型外牆結構，細節銳利、氣勢恢弘。",
+        fallbackGradient: "linear-gradient(135deg, #4B3A2C 0%, #99744E 55%, #D9B786 100%)"
+      },
+      {
+        rank: 3,
+        title: "托斯卡尼陽光下的皮恩扎山城",
+        filename: "IMG_20261105_143156.jpg",
+        score: 9.1,
+        city: "Tuscany",
+        city_zh: "托斯卡尼 · 皮恩扎",
+        date: "2026-11-05 14:31",
+        entity_id: "val-dorcia-tuscany",
+        tags: ["#Tuscany", "#Pienza", "#Renaissance"],
+        note: "午後斜射陽光灑落在教宗庇護二世打造的文藝復興理想城市石牆上，色彩溫潤飽滿。",
+        fallbackGradient: "linear-gradient(135deg, #6E5438 0%, #B6884B 55%, #E8C587 100%)"
+      },
+      {
+        rank: 4,
+        title: "奧爾恰山谷午後光影與丘陵地景",
+        filename: "IMG_20261105_131908.jpg",
+        score: 9.0,
+        city: "Tuscany",
+        city_zh: "托斯卡尼 · 奧爾恰山谷",
+        date: "2026-11-05 13:19",
+        entity_id: "val-dorcia-tuscany",
+        tags: ["#ValdOrcia", "#Tuscany", "#UNESCO"],
+        note: "午後兩點清朗陽光灑落托斯卡尼起伏丘陵與莊園田野，層次通透飽滿，呈現如錫耶納畫派般的經典田園美學。",
+        fallbackGradient: "linear-gradient(135deg, #394C2E 0%, #8B7B38 50%, #E0933C 100%)"
+      },
+      {
+        rank: 5,
+        title: "鬥獸場內部結構與拱廊光影",
+        filename: "IMG_20261104_115048.jpg",
+        score: 8.8,
+        city: "Rome",
+        city_zh: "羅馬",
+        date: "2026-11-04 11:50",
+        entity_id: "colosseum",
+        tags: ["#Colosseum", "#Rome", "#CuratedHighlight"],
+        note: "近距離記錄競技場石砌拱廊與看台層次，與 11:21 外觀全景照形成內外互補的雙重視角。",
+        fallbackGradient: "linear-gradient(135deg, #524234 0%, #8F6F4E 55%, #C9A97E 100%)"
+      },
+      {
+        rank: 6,
+        title: "羅馬特雷維噴泉巴洛克雕塑群",
+        filename: "IMG_20261103_143251.jpg",
+        score: 8.7,
+        city: "Rome",
+        city_zh: "羅馬 · 特雷維噴泉",
+        date: "2026-11-03 14:32",
+        entity_id: "colosseum",
+        tags: ["#TreviFountain", "#Baroque", "#Rome"],
+        note: "記錄 Day 5 羅馬古城巡禮高光時刻，海神殿堂大理石雕刻與碧藍池水在午後陽光下層次分明。",
+        fallbackGradient: "linear-gradient(135deg, #2D4E5E 0%, #5B8291 55%, #B8C9CE 100%)"
+      },
+      {
+        rank: 7,
+        title: "水都威尼斯：聖馬可水岸與古典宮殿群",
+        filename: "IMG_20261101_105750.jpg",
+        score: 8.9,
+        city: "Venice",
+        city_zh: "威尼斯 · 聖馬可水岸",
+        date: "2026-11-01 10:57",
+        entity_id: "st-marks-basilica-venice",
+        tags: ["#Venice", "#SanMarco", "#Canal"],
+        note: "上午十一點清朗海風下的威尼斯本島水岸，哥德式柱廊與潟湖波光交相輝映，展現海上共和國的昔日榮光。",
+        fallbackGradient: "linear-gradient(135deg, #1E4D5C 0%, #447A8A 55%, #C9B58C 100%)"
+      },
+      {
+        rank: 8,
+        title: "威尼斯潟湖暮光與貢多拉水巷風情",
+        filename: "IMG_20261101_164517.jpg",
+        score: 8.8,
+        city: "Venice",
+        city_zh: "威尼斯 · 水巷暮色",
+        date: "2026-11-01 16:45",
+        entity_id: "st-marks-basilica-venice",
+        tags: ["#Venice", "#Gondola", "#Sunset"],
+        note: "秋日午後 16:45 柔和斜陽灑落威尼斯運河水面，記錄水都靜謐優雅的黃昏時刻。",
+        fallbackGradient: "linear-gradient(135deg, #2D3E50 0%, #6D5B6E 55%, #D99B66 100%)"
+      },
+      {
+        rank: 9,
+        title: "米蘭上午街景與北義建築光影",
+        filename: "IMG_20261031_095537.jpg",
+        score: 8.8,
+        city: "Milan",
+        city_zh: "米蘭",
+        date: "2026-10-31 09:55",
+        entity_id: "milan-duomo-verona",
+        tags: ["#Milan", "#Gothic", "#Day2"],
+        note: "補選自 Day 2 米蘭上午清朗順光實拍，展現北義都會與古典大理石建築的宏偉尺度。",
+        fallbackGradient: "linear-gradient(135deg, #3A415A 0%, #7C839B 55%, #D5C8B8 100%)"
+      },
+      {
+        rank: 10,
+        title: "維洛納古城午後漫步紀錄",
+        filename: "IMG_20261031_162637.jpg",
+        score: 8.6,
+        city: "Milan",
+        city_zh: "維洛納",
+        date: "2026-10-31 16:26",
+        entity_id: "milan-duomo-verona",
+        tags: ["#Verona", "#OldTown", "#Day2"],
+        note: "補選自 Day 2 下午維洛納行程，與 16:26:43 連拍橫向比較後保留構圖最穩定的版本。",
+        fallbackGradient: "linear-gradient(135deg, #5C4B3B 0%, #9E7E5E 55%, #D9BFA0 100%)"
+      },
+      {
+        rank: 11,
+        title: "佛羅倫斯午後老城與歷史街區",
+        filename: "IMG_20261102_164704.jpg",
+        score: 8.7,
+        city: "Florence",
+        city_zh: "佛羅倫斯 · 日間",
+        date: "2026-11-02 16:47",
+        entity_id: "santa-maria-del-fiore",
+        tags: ["#Florence", "#Daylight", "#Day4"],
+        note: "補選自 Day 4 傍晚前黃金時刻（16:47），與 18:53 藍調夜色形成日夜雙重對照。",
+        fallbackGradient: "linear-gradient(135deg, #4A3728 0%, #A66E4E 55%, #E3B778 100%)"
+      },
+      {
+        rank: 12,
+        title: "羅馬與梵諦岡午後巡禮高光",
+        filename: "IMG_20261103_174553.jpg",
+        score: 8.8,
+        city: "Rome",
+        city_zh: "羅馬 · 梵諦岡",
+        date: "2026-11-03 17:45",
+        entity_id: "colosseum",
+        tags: ["#Rome", "#Vatican", "#Day5"],
+        note: "補選自 Day 5 羅馬／梵諦岡高畫質實拍，補足特雷維噴泉之外的午後建築視角。",
+        fallbackGradient: "linear-gradient(135deg, #3D4E5E 0%, #7C8FA1 55%, #D4C5B4 100%)"
+      },
+      {
+        rank: 13,
+        title: "比薩奇蹟廣場與斜塔清晨順光",
+        filename: "IMG_20261106_092039.jpg",
+        score: 9.0,
+        city: "Pisa",
+        city_zh: "比薩 · 奇蹟廣場",
+        date: "2026-11-06 09:20",
+        entity_id: "leaning-tower-of-pisa",
+        tags: ["#Pisa", "#UNESCO", "#Day8"],
+        note: "補選自 Day 8 上午九點清朗藍天下的奇蹟廣場實拍，白色大理石斜塔與草坪層次分明。",
+        fallbackGradient: "linear-gradient(135deg, #2D5A7B 0%, #6A9BB5 55%, #E8E2D5 100%)"
+      },
+      {
+        rank: 14,
+        title: "比薩古城建築群與細節紀錄",
+        filename: "IMG_20261106_105851.jpg",
+        score: 8.6,
+        city: "Pisa",
+        city_zh: "比薩",
+        date: "2026-11-06 10:58",
+        entity_id: "leaning-tower-of-pisa",
+        tags: ["#Pisa", "#Architecture", "#Day8"],
+        note: "補選自 Day 8 上午近十一點的比薩街區與羅馬式建築細節，完整呈現 Day 8 行程脈絡。",
+        fallbackGradient: "linear-gradient(135deg, #3F5E6E 0%, #86A3B0 55%, #E0D8C8 100%)"
+      }
+,
+      {
+        rank: 15,
+        title: "米蘭晨光啟程與街區立面",
+        filename: "IMG_20261031_090801.jpg",
+        score: 8.5,
+        city: "Milan",
+        city_zh: "米蘭",
+        date: "2026-10-31 09:08",
+        entity_id: "milan-duomo-verona",
+        tags: ['#Milan', '#Morning', '#Day2'],
+        note: "Day 2 早晨九點抵達米蘭市區，記錄北義都會街道與古典建築立面。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 16,
+        title: "米蘭大教堂廣場周邊漫步",
+        filename: "IMG_20261031_110221.jpg",
+        score: 8.7,
+        city: "Milan",
+        city_zh: "米蘭",
+        date: "2026-10-31 11:02",
+        entity_id: "milan-duomo-verona",
+        tags: ['#Milan', '#Duomo', '#Day2'],
+        note: "上午十一點於米蘭核心商圈漫步，光線均勻清晰。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 17,
+        title: "威尼斯水都晨間運河初見",
+        filename: "IMG_20261101_100011.jpg",
+        score: 8.6,
+        city: "Venice",
+        city_zh: "威尼斯",
+        date: "2026-11-01 10:00",
+        entity_id: "st-marks-basilica-venice",
+        tags: ['#Venice', '#Canal', '#Day3'],
+        note: "上午十點初入威尼斯本島，記錄水巷船隻與倒影的清新晨光。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 18,
+        title: "威尼斯午後水巷與貢多拉",
+        filename: "IMG_20261101_162518.jpg",
+        score: 8.7,
+        city: "Venice",
+        city_zh: "威尼斯",
+        date: "2026-11-01 16:25",
+        entity_id: "st-marks-basilica-venice",
+        tags: ['#Venice', '#Gondola', '#Day3'],
+        note: "午後四點半前柔和斜陽映照水巷牆面，色彩層次溫潤。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 19,
+        title: "佛羅倫斯午後老城街景",
+        filename: "IMG_20261102_134116.jpg",
+        score: 8.5,
+        city: "Florence",
+        city_zh: "佛羅倫斯",
+        date: "2026-11-02 13:41",
+        entity_id: "santa-maria-del-fiore",
+        tags: ['#Florence', '#OldTown', '#Day4'],
+        note: "午後抵達佛羅倫斯歷史中心，記錄石板路與文藝復興街區風貌。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 20,
+        title: "佛羅倫斯文藝復興廣場光影",
+        filename: "IMG_20261102_143937.jpg",
+        score: 8.6,
+        city: "Florence",
+        city_zh: "佛羅倫斯",
+        date: "2026-11-02 14:39",
+        entity_id: "santa-maria-del-fiore",
+        tags: ['#Florence', '#Piazza', '#Day4'],
+        note: "午後兩點半廣場雕塑與建築立面的明暗對比，構圖飽滿。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 21,
+        title: "佛羅倫斯日落暖陽街角",
+        filename: "IMG_20261102_170638.jpg",
+        score: 8.8,
+        city: "Florence",
+        city_zh: "佛羅倫斯",
+        date: "2026-11-02 17:06",
+        entity_id: "santa-maria-del-fiore",
+        tags: ['#Florence', '#GoldenHour', '#Day4'],
+        note: "下午五點夕陽餘暉灑落老城屋簷，色調溫暖富有故事感。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 22,
+        title: "羅馬古城午後街區巡禮",
+        filename: "IMG_20261103_151741.jpg",
+        score: 8.5,
+        city: "Rome",
+        city_zh: "羅馬",
+        date: "2026-11-03 15:17",
+        entity_id: "colosseum",
+        tags: ['#Rome', '#Walking', '#Day5'],
+        note: "離開特雷維噴泉後步行穿梭羅馬市中心，捕捉古典街景。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 23,
+        title: "梵諦岡周邊與古典建築群",
+        filename: "IMG_20261103_161354.jpg",
+        score: 8.6,
+        city: "Rome",
+        city_zh: "羅馬 · 梵諦岡",
+        date: "2026-11-03 16:13",
+        entity_id: "colosseum",
+        tags: ['#Vatican', '#Rome', '#Day5'],
+        note: "下午四點抵達梵諦岡城邦周邊，呈現莊嚴宏偉的巴洛克尺度。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 24,
+        title: "梵諦岡聖彼得大教堂青銅聖門",
+        filename: "IMG_20261103_165617.jpg",
+        score: 8.9,
+        city: "Rome",
+        city_zh: "梵諦岡 · 聖彼得",
+        date: "2026-11-03 16:56",
+        entity_id: "colosseum",
+        tags: ['#Vatican', '#StPeters', '#PortaSanta'],
+        note: "清晰記錄聖彼得大教堂青銅聖門浮雕與拉丁文歷史銘文，兼具藝術與線索價值。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 25,
+        title: "羅馬競技場上午外觀初覽",
+        filename: "IMG_20261104_103233.jpg",
+        score: 8.7,
+        city: "Rome",
+        city_zh: "羅馬 · 鬥獸場",
+        date: "2026-11-04 10:32",
+        entity_id: "colosseum",
+        tags: ['#Colosseum', '#Rome', '#Day6'],
+        note: "上午十點半初抵鬥獸場廣場，順光呈現橢圓外牆的壯闊輪廓。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 26,
+        title: "競技場內部看台與地下迷宮視角",
+        filename: "IMG_20261104_114931.jpg",
+        score: 8.9,
+        city: "Rome",
+        city_zh: "羅馬 · 鬥獸場",
+        date: "2026-11-04 11:49",
+        entity_id: "colosseum",
+        tags: ['#Colosseum', '#Hypogeum', '#Day6'],
+        note: "從看台俯瞰雙層地下迷宮（Hypogeum）石牆結構，展現古羅馬舞台工程奇蹟。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 27,
+        title: "托斯卡尼山城午後街景",
+        filename: "IMG_20261105_130450.jpg",
+        score: 8.5,
+        city: "Tuscany",
+        city_zh: "托斯卡尼",
+        date: "2026-11-05 13:04",
+        entity_id: "val-dorcia-tuscany",
+        tags: ['#Tuscany', '#Hilltown', '#Day7'],
+        note: "午後一點深入托斯卡尼山城，記錄中世紀石造建築與街角氛圍。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 28,
+        title: "皮恩扎山城石巷漫步",
+        filename: "IMG_20261105_141743.jpg",
+        score: 8.7,
+        city: "Tuscany",
+        city_zh: "托斯卡尼 · 皮恩扎",
+        date: "2026-11-05 14:17",
+        entity_id: "val-dorcia-tuscany",
+        tags: ['#Pienza', '#Tuscany', '#Day7'],
+        note: "漫步皮恩扎理想城市石巷，陽光斜射石牆展現柔和暖色調。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      },
+      {
+        rank: 29,
+        title: "比薩午後餘暉與阿爾諾河畔",
+        filename: "IMG_20261106_162401.jpg",
+        score: 8.7,
+        city: "Pisa",
+        city_zh: "比薩",
+        date: "2026-11-06 16:24",
+        entity_id: "leaning-tower-of-pisa",
+        tags: ['#Pisa', '#Sunset', '#Day8'],
+        note: "下午四點半柔和夕陽下的比薩河畔與古典建築倒影，為 Day 8 畫下優雅句點。",
+        fallbackGradient: "linear-gradient(135deg, #3A4D39 0%, #739072 100%)"
+      }
+    ];
+
+    const TIMELINE = [
+      {
+        day: "Day 2 · 2026-10-31",
+        title: "米蘭大教堂與維洛納古城漫步",
+        entity_id: "milan-duomo-verona",
+        photo: "IMG_20261031_095537.jpg",
+        desc: "補齊 [[milan-duomo-verona]] 行程紀錄，收錄上午米蘭實拍（09:55）與傍晚維洛納古城（16:26）。"
+      },
+      {
+        day: "Day 3 · 2026-11-01",
+        title: "水都威尼斯漫遊：聖馬可廣場與貢多拉鳳尾船",
+        entity_id: "st-marks-basilica-venice",
+        photo: "IMG_20261101_105750.jpg",
+        desc: "暢遊 [[st-marks-basilica-venice]] 與大運河水岸，搭乘貢多拉穿梭水巷，收錄上午水岸全景（10:57）與傍晚潟湖餘暉（16:45）。"
+      },
+      {
+        day: "Day 4 · 2026-11-02",
+        title: "佛羅倫斯老城漫步與百花大教堂暮色",
+        entity_id: "santa-maria-del-fiore",
+        photo: "IMG_20261102_185304.jpg",
+        desc: "威尼斯搭乘高速列車抵達文藝復興搖籃佛羅倫斯，紀錄 [[santa-maria-del-fiore]] 雙層紅磚穹頂與傍晚 18:53 藍調街景。"
+      },
+      {
+        day: "Day 5 · 2026-11-03",
+        title: "羅馬假期古城巡禮：特雷維噴泉與梵諦岡",
+        entity_id: "colosseum",
+        photo: "IMG_20261103_143251.jpg",
+        desc: "走訪特雷維噴泉（Trevi Fountain）與聖彼得大教堂，精簡保留午後 14:32 噴泉雕塑代表作。"
+      },
+      {
+        day: "Day 6 · 2026-11-04",
+        title: "永恆之城羅馬：競技場建築力學巡禮",
+        entity_id: "colosseum",
+        photo: "IMG_20261104_112131.jpg",
+        desc: "深入探索 [[colosseum]] 三層疊柱拱門與地下迷宮，保留外觀全貌與內部拱廊兩張精選實拍。"
+      },
+      {
+        day: "Day 7 · 2026-11-05",
+        title: "托斯卡尼田園詩：皮恩扎理想之城與奧爾恰山谷",
+        entity_id: "val-dorcia-tuscany",
+        photo: "IMG_20261105_131908.jpg",
+        desc: "漫遊 [[val-dorcia-tuscany]]，串聯奧爾恰山谷午後光影（13:19）與皮恩扎山城漫步（14:31）田園軌跡。"
+      },
+      {
+        day: "Day 8 · 2026-11-06",
+        title: "比薩奇蹟廣場與斜塔巡禮",
+        entity_id: "leaning-tower-of-pisa",
+        photo: "IMG_20261106_092039.jpg",
+        desc: "走訪 [[leaning-tower-of-pisa]]，收錄清晨 09:20 奇蹟廣場全景與 10:58 羅馬式建築群細節。"
+      }
+    ];
+
+    const ANCHORS = [
+      {
+        filename: "IMG_20261105_131155.jpg",
+        date: "2026-11-05",
+        dayLabel: "Day 7 托斯卡尼",
+        type: "托斯卡尼午餐 / 行程節點影像",
+        summary: "精簡後留存的 Day 7 午間紀錄（./photos/IMG_20261105_131155.jpg），作為串聯羅馬北上至皮恩扎山城之間的時間錨點。",
+        entity_id: "val-dorcia-tuscany"
+      },
+      {
+        filename: "IMG_20261103_143251.jpg",
+        date: "2026-11-03",
+        dayLabel: "Day 5 羅馬市區",
+        type: "地標銘文與巴洛克噴泉實拍",
+        summary: "畫面清晰記錄特雷維噴泉上方教宗本篤十四世（Benedictus XIV）拉丁文竣工銘文，精準鎖定羅馬市區步行座標。",
+        entity_id: "colosseum"
+      }
+    ];
+
+    function formatWikiLinks(text) {
+      return text.replace(/\[\[([a-z0-9\-]+)\]\]/g, (_, slug) => {
+        return `<button class="wiki-link-btn" onclick="jumpToEntity('${slug}')">[[${slug}]]</button>`;
+      });
+    }
+
+    function openWebPhotoLightbox(url, caption, sourceTitle, sourceUrl) {
+      document.getElementById("modal-content").innerHTML = `
+        <h3 style="margin-bottom:0.25rem;">${caption}</h3>
+        <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:0.85rem;">網路精選代表攝影 · 來源：<a href="${sourceUrl}" target="_blank" rel="noopener">${sourceTitle}</a></p>
+        <img class="modal-photo-preview" src="${url}" alt="${caption}" />
+      `;
+      document.getElementById("entity-modal").classList.add("open");
+    }
+
+    function openPhotoLightbox(filename, caption, subcaption) {
+      const primarySrc = getPrimarySrc(filename);
+      const fallbackSrc = getFallbackSrc(filename);
+      document.getElementById("modal-content").innerHTML = `
+        <h3 style="margin-bottom:0.25rem;">${caption}</h3>
+        <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:0.85rem;">相對路徑：<code>./photos/${filename}</code></p>
+        <img class="modal-photo-preview" src="${primarySrc}" onerror="if(this.src!=='${fallbackSrc}'){this.src='${fallbackSrc}';}" alt="${caption}" />
+        <p style="font-size:0.93rem; color:var(--text-secondary); margin-bottom:0.6rem;">${subcaption}</p>
+        <div style="font-size:0.8rem; color:var(--olive); font-weight:600;">
+          ✓ 已封裝於 DIST/photos/${filename}，支援離線隨身攜帶展示
+        </div>
+      `;
+      document.getElementById("entity-modal").classList.add("open");
+    }
+
+    function renderGallery(cityFilter = "ALL", keyword = "") {
+      const container = document.getElementById("gallery-container");
+      const kw = keyword.trim().toLowerCase();
+      const filtered = HERO_SHOTS.filter(item => {
+        const matchCity = cityFilter === "ALL" || item.city === cityFilter;
+        const matchKw = !kw ||
+          item.title.toLowerCase().includes(kw) ||
+          item.filename.toLowerCase().includes(kw) ||
+          item.city_zh.toLowerCase().includes(kw) ||
+          item.note.toLowerCase().includes(kw) ||
+          item.tags.some(t => t.toLowerCase().includes(kw));
+        return matchCity && matchKw;
+      });
+
+      container.innerHTML = filtered.map(shot => {
+        const primarySrc = getPrimarySrc(shot.filename);
+        const fallbackSrc = getFallbackSrc(shot.filename);
+        const safeNote = shot.note.replace(/'/g, "\\'");
+        const safeTitle = shot.title.replace(/'/g, "\\'");
+        return `
+        <article class="photo-card">
+          <div class="photo-visual" style="background: ${shot.fallbackGradient};" onclick="openPhotoLightbox('${shot.filename}', '${safeTitle}', '${safeNote}')">
+            <img class="real-photo" src="${primarySrc}" alt="${shot.title}" loading="lazy" onerror="handleImgError(this, '${shot.filename}')" />
+            <div class="photo-top-bar">
+              <span class="path-chip">./photos/${shot.filename}</span>
+              <span class="score-badge">★ Score ${shot.score.toFixed(1)}</span>
+            </div>
+            <div class="visual-meta">
+              <div class="visual-filename">#${shot.rank} · ${shot.filename}</div>
+              <div class="visual-caption-title">${shot.title}</div>
+            </div>
+          </div>
+          <div class="photo-body">
+            <div>
+              <div class="tag-list">
+                ${shot.tags.map(t => `<span class="tag">${t}</span>`).join("")}
+              </div>
+              <p class="curator-note">${shot.note}</p>
+            </div>
+            <div class="card-footer">
+              <span>📍 ${shot.city_zh} · ${shot.date}</span>
+              <button class="wiki-link-btn" onclick="jumpToEntity('${shot.entity_id}')">[[${shot.entity_id}]]</button>
+            </div>
+          </div>
+        </article>
+      `}).join("") || `<p style="color:var(--text-muted);">找不到符合條件的精選照片。</p>`;
+    }
+
+    function renderEntities(keyword = "") {
+      const container = document.getElementById("entities-container");
+      const kw = keyword.trim().toLowerCase();
+      const filtered = ENTITIES.filter(e =>
+        !kw ||
+        e.entity_id.includes(kw) ||
+        e.name_zh.toLowerCase().includes(kw) ||
+        e.name_local.toLowerCase().includes(kw) ||
+        e.city_zh.toLowerCase().includes(kw) ||
+        e.highlights.some(h => h.toLowerCase().includes(kw))
+      );
+
+      container.innerHTML = filtered.map(ent => {
+        const primarySrc = getPrimarySrc(ent.best_photo);
+        const fallbackSrc = getFallbackSrc(ent.best_photo);
+        const safeTip = ent.curator_tip.replace(/'/g, "\\'");
+        const safeName = ent.name_zh.replace(/'/g, "\\'");
+        return `
+        <article class="entity-card" id="entity-${ent.entity_id}">
+          <div class="entity-cover" style="background:${ent.fallbackGradient};" onclick="openPhotoLightbox('${ent.best_photo}', '${safeName}', '${safeTip}')">
+            <img src="${primarySrc}" alt="${ent.name_zh}" loading="lazy" onerror="handleImgError(this, '${ent.best_photo}')" />
+            <div class="entity-cover-caption">
+              <span>./photos/${ent.best_photo}</span>
+              <span>🔍 點擊放大</span>
+            </div>
+          </div>
+          <div class="entity-content">
+            <div class="entity-top">
+              <span class="entity-slug">WIKI/entities/${ent.entity_id}.md</span>
+              <span class="entity-city">${ent.city_zh} · ${ent.visit_dates[0]}</span>
+            </div>
+            <div>
+              <h3 class="entity-title">${ent.name_zh}</h3>
+              <div class="entity-local">${ent.name_local}</div>
+            </div>
+            <div class="yaml-box">
+              <div><span class="yaml-key">entity_id:</span> <span class="yaml-str">"${ent.entity_id}"</span></div>
+              <div><span class="yaml-key">category:</span> <span class="yaml-str">"${ent.category}"</span></div>
+              <div><span class="yaml-key">coordinates:</span> [${ent.coordinates[0]}, ${ent.coordinates[1]}]</div>
+              <div><span class="yaml-key">best_photo:</span> <span class="yaml-str">"./photos/${ent.best_photo}"</span></div>
+            </div>
+            <ul class="entity-bullets">
+              ${ent.highlights.map(h => `<li>${h}</li>`).join("")}
+            </ul>
+            ${ent.reference_photos && ent.reference_photos.length ? `
+            <div class="ref-photos-box">
+              <div class="ref-photos-title">
+                <span>🌐 網路精選補充代表照 (${ent.reference_photos.length})</span>
+                <span style="font-weight:400; color:var(--text-muted);">點擊放大檢視</span>
+              </div>
+              <div class="ref-photos-grid">
+                ${ent.reference_photos.map(rp => `
+                  <div class="ref-thumb-card" onclick="openWebPhotoLightbox('${rp.url}', '${rp.caption.replace(/'/g, "\\'")}', '${rp.sourceTitle.replace(/'/g, "\\'")}', '${rp.sourceUrl}')">
+                    <img src="${rp.url}" alt="${rp.caption}" loading="lazy" />
+                    <div class="ref-thumb-label">${rp.caption}</div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>` : ""}
+            <div class="card-footer">
+              <span>🔗 關聯日誌：<code>[[${ent.timeline_slug}]]</code></span>
+              <button class="wiki-link-btn" onclick="openEntityModal('${ent.entity_id}')">展開完整百科卡片 →</button>
+            </div>
+          </div>
+        </article>
+      `}).join("");
+    }
+
+    function renderTimeline() {
+      const container = document.getElementById("timeline-container");
+      container.innerHTML = TIMELINE.map(item => {
+        const primarySrc = item.photo ? getPrimarySrc(item.photo) : "";
+        const fallbackSrc = item.photo ? getFallbackSrc(item.photo) : "";
+        return `
+        <div class="timeline-item" style="display:flex; gap:0.9rem; align-items:flex-start;">
+          ${item.photo ? `<img src="${primarySrc}" alt="${item.title}" style="width:88px; height:88px; object-fit:cover; border-radius:8px; flex-shrink:0; cursor:zoom-in;" onclick="openPhotoLightbox('${item.photo}', '${item.title}', '${item.desc.replace(/'/g, "")}')" onerror="handleImgError(this, '${item.photo}')" />` : ""}
+          <div>
+            <div class="timeline-day">${item.day}</div>
+            <div class="timeline-title">${item.title}</div>
+            <p class="timeline-desc">${formatWikiLinks(item.desc)}</p>
+          </div>
+        </div>
+      `}).join("");
+    }
+
+    function renderAnchors() {
+      const tbody = document.getElementById("anchors-tbody");
+      tbody.innerHTML = ANCHORS.map(a => {
+        const primarySrc = getPrimarySrc(a.filename);
+        const fallbackSrc = getFallbackSrc(a.filename);
+        const thumbHtml = `<img class="anchor-thumb" src="${primarySrc}" alt="${a.type}" onclick="openPhotoLightbox('${a.filename}', '${a.type}', '${a.summary.replace(/'/g, "")}')" onerror="handleImgError(this, '${a.filename}')" />`;
+        const entityBtn = a.entity_id
+          ? `<button class="wiki-link-btn" onclick="jumpToEntity('${a.entity_id}')">[[${a.entity_id}]]</button>`
+          : `<span style="font-size:0.82rem; color:var(--text-muted);">已歸檔至行程脈絡</span>`;
+        return `
+          <tr>
+            <td>${thumbHtml}</td>
+            <td><strong>${a.date}</strong><br><small>${a.dayLabel}</small></td>
+            <td>${a.type}<br><code style="font-size:0.75rem;">./photos/${a.filename}</code></td>
+            <td>${a.summary}</td>
+            <td>${entityBtn}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    let mapInstance = null;
+    function initMap() {
+      if (mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 150);
+        return;
+      }
+      mapInstance = L.map("italy-map").setView([42.85, 11.85], 6);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(mapInstance);
+
+      const latlngs = [];
+      ENTITIES.forEach(ent => {
+        latlngs.push(ent.coordinates);
+        const marker = L.marker(ent.coordinates).addTo(mapInstance);
+        const primarySrc = getPrimarySrc(ent.best_photo);
+        const fallbackSrc = getFallbackSrc(ent.best_photo);
+        marker.bindPopup(`
+          <div style="width:205px;">
+            <img src="${primarySrc}" style="width:100%; height:112px; object-fit:cover; border-radius:6px; margin-bottom:6px;" onerror="handleImgError(this, '${ent.best_photo}')" />
+            <strong>${ent.name_zh}</strong><br/>
+            <em style="font-size:0.8rem;">${ent.name_local}</em><br/>
+            <span style="font-size:0.8rem;">造訪日期：${ent.visit_dates[0]}</span>
+          </div>
+        `);
+      });
+
+      L.polyline(latlngs, { color: "#B85233", weight: 3, dashArray: "6, 6" }).addTo(mapInstance);
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll("section.panel").forEach(panel => {
+        panel.classList.toggle("active", panel.id === `panel-${tabName}`);
+      });
+      if (tabName === "map-timeline") {
+        initMap();
+      }
+    }
+
+    function jumpToEntity(slug) {
+      switchTab("entities");
+      setTimeout(() => {
+        const el = document.getElementById(`entity-${slug}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.classList.add("highlighted");
+          setTimeout(() => el.classList.remove("highlighted"), 2400);
+        }
+      }, 80);
+    }
+
+    function openEntityModal(slug) {
+      const ent = ENTITIES.find(e => e.entity_id === slug);
+      if (!ent) return;
+      const primarySrc = getPrimarySrc(ent.best_photo);
+      const fallbackSrc = getFallbackSrc(ent.best_photo);
+      document.getElementById("modal-content").innerHTML = `
+        <span class="entity-slug">[[${ent.entity_id}]]</span>
+        <h2 style="margin-top:0.5rem;">${ent.name_zh}</h2>
+        <p style="color:var(--text-muted); font-style:italic; margin-bottom:0.85rem;">${ent.name_local} · ${ent.city_zh} (${ent.coordinates.join(", ")})</p>
+        <img class="modal-photo-preview" src="${primarySrc}" onerror="handleImgError(this, '${ent.best_photo}')" alt="${ent.name_zh}" />
+        <div style="background:var(--bg-warm); padding:0.9rem 1rem; border-radius:10px; margin-bottom:1rem; font-size:0.9rem;">
+          <strong>代表主視覺：</strong> <code>./photos/${ent.best_photo}</code><br/>
+          <span>${ent.curator_tip}</span>
+        </div>
+        <h4 style="margin-bottom:0.5rem;">文化與建築導覽重點</h4>
+        <ul class="entity-bullets">
+          ${ent.highlights.map(h => `<li>${h}</li>`).join("")}
+        </ul>
+      `;
+      document.getElementById("entity-modal").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("entity-modal").classList.remove("open");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll("#city-filters .pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("#city-filters .pill").forEach(p => p.classList.remove("active"));
+        pill.classList.add("active");
+        renderGallery(pill.dataset.city, document.getElementById("global-search").value);
+      });
+    });
+
+    document.getElementById("global-search").addEventListener("input", (e) => {
+      const activeCity = document.querySelector("#city-filters .pill.active").dataset.city;
+      renderGallery(activeCity, e.target.value);
+      renderEntities(e.target.value);
+    });
+
+    const CATALOG_ROWS = [
+      { file_path: "PHOTOS/義大利/Camera/Day4 - 佛羅倫斯/IMG_20261102_185304.jpg", status: "compiled", category: "landscape_architecture", score: "9.4", dup: "false", entity: "santa-maria-del-fiore", notes: "藍調時刻主視覺（Hero Shot）" },
+      { file_path: "PHOTOS/義大利/Camera/Day6 - 羅馬(鬥獸場)/IMG_20261104_112131.jpg", status: "compiled", category: "landscape_architecture", score: "9.2", dup: "false", entity: "colosseum", notes: "石灰華三層疊柱建築全貌" },
+      { file_path: "PHOTOS/義大利/Camera/Day6 - 羅馬(鬥獸場)/IMG_20261104_113857.jpg", status: "filtered", category: "landscape_architecture", score: "6.8", dup: "true", entity: "colosseum", notes: "連拍冗餘去重過濾" },
+      { file_path: "PHOTOS/義大利/Camera/Day6 - 羅馬(鬥獸場)/IMG_20261104_115048.jpg", status: "compiled", category: "landscape_architecture", score: "8.8", dup: "false", entity: "colosseum", notes: "內部拱廊與看台層次" },
+      { file_path: "PHOTOS/義大利/Camera/Day7 - 托斯卡尼/IMG_20261105_131908.jpg", status: "compiled", category: "landscape_architecture", score: "9.0", dup: "false", entity: "val-dorcia-tuscany", notes: "奧爾恰山谷午後丘陵光影" },
+      { file_path: "PHOTOS/義大利/Camera/Day7 - 托斯卡尼/IMG_20261105_143156.jpg", status: "compiled", category: "landscape_architecture", score: "9.1", dup: "false", entity: "val-dorcia-tuscany", notes: "皮恩扎理想山城石牆" },
+      { file_path: "PHOTOS/義大利/Camera/Day7 - 托斯卡尼/IMG_20261105_131155.jpg", status: "anchor_only", category: "context_anchor", score: "-", dup: "false", entity: "val-dorcia-tuscany", notes: "Day 7 午間行程節點錨點" },
+      { file_path: "PHOTOS/義大利/Camera/Day2 - 米蘭+維洛納/IMG_20261031_095537.jpg", status: "compiled", category: "landscape_architecture", score: "8.8", dup: "false", entity: "milan-duomo-verona", notes: "Day 2 米蘭上午順光補選" },
+      { file_path: "PHOTOS/義大利/Camera/Day2 - 米蘭+維洛納/IMG_20261031_162637.jpg", status: "compiled", category: "landscape_architecture", score: "8.6", dup: "false", entity: "milan-duomo-verona", notes: "Day 2 維洛納古城補選" },
+      { file_path: "PHOTOS/義大利/Camera/Day4 - 佛羅倫斯/IMG_20261102_164704.jpg", status: "compiled", category: "landscape_architecture", score: "8.7", dup: "false", entity: "santa-maria-del-fiore", notes: "Day 4 佛羅倫斯日間黃金時刻補選" },
+      { file_path: "PHOTOS/義大利/Camera/Day5 - 羅馬(梵諦岡)/IMG_20261103_174553.jpg", status: "compiled", category: "landscape_architecture", score: "8.8", dup: "false", entity: "colosseum", notes: "Day 5 羅馬／梵諦岡補選" },
+      { file_path: "PHOTOS/義大利/Camera/Day8 - 比薩斜塔/IMG_20261106_092039.jpg", status: "compiled", category: "landscape_architecture", score: "9.0", dup: "false", entity: "leaning-tower-of-pisa", notes: "Day 8 比薩奇蹟廣場補選" },
+      { file_path: "PHOTOS/義大利/Camera/Day8 - 比薩斜塔/IMG_20261106_105851.jpg", status: "compiled", category: "landscape_architecture", score: "8.6", dup: "false", entity: "leaning-tower-of-pisa", notes: "Day 8 比薩建築群細節補選" }
+,
+      { file_path: "PHOTOS/IMG_20261031_090801.jpg", status: "compiled", category: "landscape_architecture", score: "8.5", dup: "false", entity: "milan-duomo-verona", notes: "米蘭晨光啟程與街區立面" },
+      { file_path: "PHOTOS/IMG_20261031_110221.jpg", status: "compiled", category: "landscape_architecture", score: "8.7", dup: "false", entity: "milan-duomo-verona", notes: "米蘭大教堂廣場周邊漫步" },
+      { file_path: "PHOTOS/IMG_20261101_100011.jpg", status: "compiled", category: "landscape_architecture", score: "8.6", dup: "false", entity: "st-marks-basilica-venice", notes: "威尼斯水都晨間運河初見" },
+      { file_path: "PHOTOS/IMG_20261101_162518.jpg", status: "compiled", category: "landscape_architecture", score: "8.7", dup: "false", entity: "st-marks-basilica-venice", notes: "威尼斯午後水巷與貢多拉" },
+      { file_path: "PHOTOS/IMG_20261102_134116.jpg", status: "compiled", category: "landscape_architecture", score: "8.5", dup: "false", entity: "santa-maria-del-fiore", notes: "佛羅倫斯午後老城街景" },
+      { file_path: "PHOTOS/IMG_20261102_143937.jpg", status: "compiled", category: "landscape_architecture", score: "8.6", dup: "false", entity: "santa-maria-del-fiore", notes: "佛羅倫斯文藝復興廣場光影" },
+      { file_path: "PHOTOS/IMG_20261102_170638.jpg", status: "compiled", category: "landscape_architecture", score: "8.8", dup: "false", entity: "santa-maria-del-fiore", notes: "佛羅倫斯日落暖陽街角" },
+      { file_path: "PHOTOS/IMG_20261103_151741.jpg", status: "compiled", category: "landscape_architecture", score: "8.5", dup: "false", entity: "colosseum", notes: "羅馬古城午後街區巡禮" },
+      { file_path: "PHOTOS/IMG_20261103_161354.jpg", status: "compiled", category: "landscape_architecture", score: "8.6", dup: "false", entity: "colosseum", notes: "梵諦岡周邊與古典建築群" },
+      { file_path: "PHOTOS/IMG_20261103_165617.jpg", status: "compiled", category: "landscape_architecture", score: "8.9", dup: "false", entity: "colosseum", notes: "梵諦岡聖彼得大教堂青銅聖門" },
+      { file_path: "PHOTOS/IMG_20261104_103233.jpg", status: "compiled", category: "landscape_architecture", score: "8.7", dup: "false", entity: "colosseum", notes: "羅馬競技場上午外觀初覽" },
+      { file_path: "PHOTOS/IMG_20261104_114931.jpg", status: "compiled", category: "landscape_architecture", score: "8.9", dup: "false", entity: "colosseum", notes: "競技場內部看台與地下迷宮視角" },
+      { file_path: "PHOTOS/IMG_20261105_130450.jpg", status: "compiled", category: "landscape_architecture", score: "8.5", dup: "false", entity: "val-dorcia-tuscany", notes: "托斯卡尼山城午後街景" },
+      { file_path: "PHOTOS/IMG_20261105_141743.jpg", status: "compiled", category: "landscape_architecture", score: "8.7", dup: "false", entity: "val-dorcia-tuscany", notes: "皮恩扎山城石巷漫步" },
+      { file_path: "PHOTOS/IMG_20261106_162401.jpg", status: "compiled", category: "landscape_architecture", score: "8.7", dup: "false", entity: "leaning-tower-of-pisa", notes: "比薩午後餘暉與阿爾諾河畔" }
+    ];
+
+    function renderCatalog() {
+      const tbody = document.getElementById("catalog-tbody");
+      if (!tbody) return;
+      tbody.innerHTML = CATALOG_ROWS.map(r => `
+        <tr>
+          <td><code style="font-size:0.76rem;">${r.file_path}</code></td>
+          <td><span class="status-pill status-${r.status}">${r.status}</span></td>
+          <td><code>${r.category}</code></td>
+          <td><strong>${r.score}</strong></td>
+          <td>${r.dup}</td>
+          <td><button class="wiki-link-btn" onclick="jumpToEntity('${r.entity}')">[[${r.entity}]]</button></td>
+          <td>${r.notes}</td>
+        </tr>
+      `).join("");
+    }
+
+    renderGallery();
+    renderEntities();
+    renderTimeline();
+    renderAnchors();
+    renderCatalog();
+  </script>
+</body>
+</html>
